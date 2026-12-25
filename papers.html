@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>論文筆記總覽</title>
+<meta name="description" content="從 FTL 位址映射、垃圾回收，到 NAND 讀取重試。每篇先列英文標題與大綱，再進入研讀筆記。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&family=Noto+Sans+TC:wght@400;700&family=Space+Grotesk:wght@700&display=swap">
+<link rel="stylesheet" href="assets/style.css"></head><body>
+<header><div class="in"><nav aria-label="主選單"><a href="index.html">首頁</a><a href="pcie.html">PCIe 架構</a><a href="nvme.html">NVMe 架構</a><a href="papers.html" aria-current=true>論文筆記</a></nav><h1>三篇論文，串起 SSD 的一次讀寫</h1><p>從 FTL 位址映射、垃圾回收，到 NAND 讀取重試。每篇先列英文標題與大綱，再進入研讀筆記。</p></div></header><nav class="sub" aria-label="本區分頁"><div class="in"><a href="papers.html" aria-current=page>論文總覽</a><a href="dftl.html">DFTL</a><a href="gecko.html">Gecko</a><a href="read-retry.html">讀取重試</a><a href="review.html">名詞與測驗</a></div></nav>
+<main><section><div class="in"><h2>三篇論文</h2><div class="two" style="grid-template-columns:1fr"><div class="area"><h3 lang="en" style="font-size:22px">DFTL: A Flash Translation Layer Employing Demand-based Selective Caching of Page-level Address Mappings</h3><p><b>DFTL：只快取用得到的映射</b></p><p class="n">Gupta、Kim、Urgaonkar，ASPLOS 2009</p><p class="jump"><a href="dftl.html#outline">看大綱</a><a href="dftl.html#notes">看筆記</a></p></div><div class="area"><h3 lang="en" style="font-size:22px">Garbage Collection Techniques for Flash-Resident Page-Mapping FTLs</h3><p><b>Gecko：不知道舊頁在哪，GC 怎麼做</b></p><p class="n">Dayan、Bonnet，arXiv 2015</p><p class="jump"><a href="gecko.html#outline">看大綱</a><a href="gecko.html#notes">看筆記</a></p></div><div class="area"><h3 lang="en" style="font-size:22px">Reducing Solid-State Drive Read Latency by Optimizing Read-Retry</h3><p><b>PR² 與 AR²：讓每一步重試更快</b></p><p class="n">Park 等人，ASPLOS 2021</p><p class="jump"><a href="read-retry.html#outline">看大綱</a><a href="read-retry.html#notes">看筆記</a></p></div></div></div></section><section><div class="in"><h2>一個 I/O 往下走，會遇到這三個問題</h2>
+<div class="stack">
+<div class="layer"><b>主機</b><span>送出邏輯頁碼 LPN 的讀寫請求</span><span></span><span></span></div>
+<div class="flow">↓ LPN</div>
+<a class="layer" href="dftl.html"><b>FTL：位址轉譯<small>DFTL，2009</small></b><span><small>問題</small>頁級映射表太大，SRAM 放不下</span><span><small>解法</small>完整表放快閃，SRAM 只快取常用項目</span><span class="go">看 DFTL</span></a>
+<div class="flow">↓ 映射表搬進快閃後，GC 不再知道舊頁在哪裡</div>
+<a class="layer" href="gecko.html"><b>FTL：垃圾回收<small>Gecko，2015</small></b><span><small>問題</small>舊頁位置未知，無法即時標記無效頁</span><span><small>解法</small>延後記帳，再把有效性位元圖存成 LSM-tree</span><span class="go">看 Gecko</span></a>
+<div class="flow">↓ PPN</div>
+<a class="layer" href="read-retry.html"><b>NAND：讀取<small>PR² 與 AR²，2021</small></b><span><small>問題</small>臨界電壓偏移，一次讀取要重試很多步</span><span><small>解法</small>重試步驟管線化，並縮短每步感測時間</span><span class="go">看讀取重試</span></a>
+</div></div></section><section><div class="in"><h2>三篇的共同思路</h2>
+<div class="two"><div><h3>前兩篇是連續的故事</h3><p>DFTL 把映射表移到快閃，省下 SRAM，但沒有交代 GC 如何得知哪些頁仍然有效。Gecko 正是補上這一塊，而且直接以 DFTL 作為假設的映射機制。</p></div>
+<div><h3>第三篇換到晶片層</h3><p>位址查到之後，真正的讀取仍可能失敗。讀取重試論文不減少重試次數，而是讓每一步更快，因此能與其他減少步數的方法疊加。</p></div></div><div class="scroll"><table class="rt"><thead><tr><th>論文</th><th>稀缺資源</th><th>利用的特性</th><th>付出的代價</th></tr></thead><tbody><tr><td>DFTL</td><td data-l="稀缺資源">SRAM 容量</td><td data-l="利用的特性">存取具有時間區域性</td><td data-l="付出的代價">快取未命中時多出轉譯頁讀寫</td></tr><tr><td>Lazy Gecko</td><td data-l="稀缺資源">寫入時的讀取頻寬</td><td data-l="利用的特性">失效資訊可以晚一點再補</td><td data-l="付出的代價">SRAM 中每頁 1 bit，外加反向映射</td></tr><tr><td>Logarithmic Gecko</td><td data-l="稀缺資源">SRAM 容量</td><td data-l="利用的特性">LSM-tree 把隨機更新變成批次寫入</td><td data-l="付出的代價">合併與查詢需要額外快閃 I/O</td></tr><tr><td>PR²</td><td data-l="稀缺資源">讀取延遲</td><td data-l="利用的特性">讀取重試的下一步幾乎必定要做</td><td data-l="付出的代價">最後多啟動一步，需用 RESET 中止</td></tr><tr><td>AR²</td><td data-l="稀缺資源">讀取延遲</td><td data-l="利用的特性">最後一步的 ECC 仍有大量裕量</td><td data-l="付出的代價">需離線量測晶片並維護參數表</td></tr></tbody></table></div></div></section><section><div class="in"><h2>建議閱讀順序</h2>
+<ol><li><a href="dftl.html">DFTL</a>：先弄懂 CMT、GTD 與轉譯頁，後面都會用到。</li><li><a href="gecko.html">Gecko</a>：帶著「更新時不知道舊 PPN」這個問題讀。</li><li><a href="read-retry.html">讀取重試</a>：可以獨立閱讀，先看延遲公式再操作計算器。</li><li><a href="review.html">名詞與測驗</a>：遮住答案，試著用自己的話說一遍。</li></ol></div></section></main>
+<footer><div class="in">個人研讀筆記，內容重新整理撰寫，圖表自行繪製，未收錄論文原文或原圖。論文著作權屬原作者與出版單位，引用數據請以原文為準。</div></footer>
+</body></html>
